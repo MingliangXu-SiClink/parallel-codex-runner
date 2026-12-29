@@ -1,0 +1,168 @@
+name: PCR CI
+
+on:
+  pull_request:
+    paths:
+      - ".gitattributes"
+      - "*.md"
+      - "src/**"
+      - "uv.lock"
+      - "run-all-tests.command"
+      - "apps/**"
+      - "remote/**"
+      - "scripts/**"
+      - "tests/**"
+      - ".github/workflows/remote-ci.yml"
+      - "pyproject.toml"
+  push:
+    branches: [main]
+    paths:
+      - ".gitattributes"
+      - "*.md"
+      - "src/**"
+      - "uv.lock"
+      - "run-all-tests.command"
+      - "apps/**"
+      - "remote/**"
+      - "scripts/**"
+      - "tests/**"
+      - ".github/workflows/remote-ci.yml"
+      - "pyproject.toml"
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: python -m pip install -e ".[dev]"
+      - run: python scripts/generate_conversation_protocol.py --check
+      - run: python scripts/benchmark-read-paths.py --samples 1
+      - name: Check public source export
+        run: |
+          git archive --format=tar.gz --prefix=parallel-codex-runner/ -o "$RUNNER_TEMP/source.tar.gz" HEAD
+          python scripts/check-source-archive.py "$RUNNER_TEMP/source.tar.gz"
+      - run: python -m pytest tests/ -v
+      - run: |
+          python -m pip wheel --no-deps . --wheel-dir "${RUNNER_TEMP}/pcr-dist"
+          python -m venv "${RUNNER_TEMP}/pcr-wheel-smoke"
+          "${RUNNER_TEMP}/pcr-wheel-smoke/bin/pip" install "${RUNNER_TEMP}"/pcr-dist/*.whl
+          "${RUNNER_TEMP}/pcr-wheel-smoke/bin/python" scripts/remote-smoke.py
+
+  relay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: python -m pip install -e ".[dev]" -e remote/server
+      - name: Test relay with SQLite and isolated PostgreSQL row locks
+        run: |
+          if ! command -v pg_config >/dev/null || ! test -x "$(pg_config --bindir)/initdb"; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql
+          fi
+          export PATH="$(pg_config --bindir):$PATH"
+          PCR_RELAY_TEST_POSTGRES=1 PYTHONPATH=remote/server python -m unittest discover -s remote/server/tests -p "test_*.py" -v
+      - run: python -m pip wheel --no-deps remote/server --wheel-dir "${RUNNER_TEMP}/relay-dist"
+      - run: python -m pip install --force-reinstall --no-deps "${RUNNER_TEMP}"/relay-dist/*.whl
+      - run: pcr-relay-migrate
+        env:
+          PCR_RELAY_ENV: development
+          PCR_RELAY_DATABASE_URL: sqlite+aiosqlite:///${{ runner.temp }}/relay-migration.db
+          PCR_RELAY_PUBLIC_BASE_URL: https://relay.test
+          PCR_RELAY_JWT_SECRET: jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+          PCR_RELAY_MAC_ENROLLMENT_TOKEN: mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+      - run: pcr-relay-admin users
+        env:
+          PCR_RELAY_ENV: development
+          PCR_RELAY_DATABASE_URL: sqlite+aiosqlite:///${{ runner.temp }}/relay-migration.db
+          PCR_RELAY_PUBLIC_BASE_URL: https://relay.test
+          PCR_RELAY_JWT_SECRET: jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+          PCR_RELAY_MAC_ENROLLMENT_TOKEN: mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-37" "build-tools;36.0.0"
+      - run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+        working-directory: apps/android
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: cd apps/android && ./gradlew :app:connectedDebugAndroidTest
+
+  macos:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: apps/macos
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/macos/OrcaConversation/package-lock.json
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install -e ".[dev]"
+        working-directory: .
+      - run: command -v rg || brew install ripgrep
+      - name: Use OpenSSL for disposable signing identities
+        run: |
+          test -x "$(brew --prefix openssl@3)/bin/openssl" || brew install openssl@3
+          echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
+      - run: ./scripts/test-client.sh
+      - name: Check macOS navigation, reconnection and offline delivery
+        run: python ../../scripts/test-macos-navigation.py --skip-build
+      - name: Verify the pinned renderer, offline build and cache recovery
+        run: python scripts/test-conversation-build.py
+      - run: python3 scripts/test-build-without-signing.py
+      - run: python3 scripts/test-signing-store.py
+      - name: Verify upgrades with a disposable signing identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$(uname -m)" in
+            arm64) arch=aarch64; hash=d1a532150adaf90048260d76359261aa716abafc45c53c5dc18845029184334a ;;
+            x86_64) arch=x86_64; hash=14ef11bedd51a8d95eafd767939ae96d5900e5a61511bef75bb21db6e7c74140 ;;
+            *) exit 1 ;;
+          esac
+          tools=$(mktemp -d "$RUNNER_TEMP/pcr-sign.XXXXXXXX")
+          trap 'rm -rf "$tools"' EXIT
+          archive="apple-codesign-0.29.0-$arch-apple-darwin"
+          curl --proto '=https' --retry 3 -fsSL -o "$tools/tool.tar.gz" \
+            "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/$archive.tar.gz"
+          echo "$hash  $tools/tool.tar.gz" | shasum -a 256 --check
+          tar -xzf "$tools/tool.tar.gz" -C "$tools"
+          export PCR_MAC_RCODESIGN="$tools/$archive/rcodesign"
+          export PCR_MAC_SIGNING_DIR="$tools/store"
+          export PCR_MAC_SIGNING_IDENTITY="PCR CI fixture"
+          export PCR_MAC_ALLOW_SIGNING_IDENTITY_CREATION=1
+          ./scripts/test-installed-upgrade.sh
