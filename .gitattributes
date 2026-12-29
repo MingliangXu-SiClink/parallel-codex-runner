@@ -1,0 +1,4 @@
+# Omit site-specific deployments and internal workstation records from source archives.
+/remote/infra export-ignore
+/remote/WORK_PROCESS_REQUIREMENTS.md export-ignore
+/AGENTS.md export-ignore

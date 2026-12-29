@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "parallel-codex-runner"
+version = "0.1.147"
+description = "Compare independent Codex answers and files, then continue from the result you choose."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = [
+    "backports.zstd>=1.0,<2; python_version < '3.14'",
+    "cryptography>=42,<50",
+    "httpx>=0.27,<1",
+    "platformdirs>=3.6.0,<5",
+    "qrcode>=7.4,<9",
+    "tomli>=2.0.1; python_version < '3.11'",
+    "websockets>=14,<17",
+]
+
+[project.optional-dependencies]
+pretty = [
+    "loguru",
+    "rich",
+    "tqdm",
+]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+pcr = "parallel_codex_runner:main"
+pcrd = "parallel_codex_runner_core.remote.daemon:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.setuptools]
+py-modules = ["parallel_codex_runner"]
+packages = [
+    "parallel_codex_runner_core",
+    "parallel_codex_runner_core.engine",
+    "parallel_codex_runner_core.plugin",
+    "parallel_codex_runner_core.remote",
+    "parallel_codex_runner_core.remote.handlers",
+]
+
+[tool.setuptools.package-dir]
+"" = "src"
