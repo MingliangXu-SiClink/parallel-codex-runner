@@ -1,0 +1,7 @@
+/* WKWebView can suspend its animation clock while a macOS window is in the background. */
+html[data-inactive-usage] :is([role="menu"], [role="dialog"], [data-slot="dialog-overlay"]) {
+  animation: none !important;
+}
+html[data-inactive-usage] [data-usage-bar] > span {
+  transition: none;
+}

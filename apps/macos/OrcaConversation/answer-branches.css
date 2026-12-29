@@ -1,0 +1,123 @@
+.pcr-switcher {
+  display:flex; justify-content:center; flex:none; min-width:0; container-type:inline-size;
+  padding:12px 24px 4px;
+  --rail-surface:color-mix(in srgb,var(--foreground) 5%,var(--background));
+  --rail-ink:color-mix(in srgb,var(--foreground) 75%,var(--background));
+  --thumb:color-mix(in srgb,var(--foreground) 93%,var(--background));
+}
+.pcr-switcher-track {
+  position:relative; max-width:100%; min-width:0; padding:3px;
+  border-radius:13px; background:var(--rail-surface);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--foreground) 3%,transparent);
+}
+.pcr-branches {
+  position:relative; display:flex; align-items:stretch; width:100%; min-width:0;
+  overflow:auto hidden; scrollbar-width:none; overscroll-behavior-x:contain;
+  font-size:.8125rem; line-height:1.4;
+  user-select:none; -webkit-user-select:none; isolation:isolate;
+}
+.pcr-branches::-webkit-scrollbar { width:0; height:0; display:none }
+.pcr-branches[data-before] { --fade-left:16px }
+.pcr-branches[data-after] { --fade-right:16px }
+.pcr-branches:is([data-before],[data-after]) {
+  mask-image:linear-gradient(to right, transparent, #000 var(--fade-left,0px),
+    #000 calc(100% - var(--fade-right,0px)), transparent);
+}
+.pcr-active-tab {
+  pointer-events:none; position:absolute; inset:0; z-index:-1;
+  border-radius:10px; background:var(--thumb);
+}
+.pcr-branches [role=tab] {
+  position:relative; isolation:isolate; flex:none; display:inline-flex; align-items:center;
+  justify-content:center; gap:6px; padding:6px 10.5px; min-height:32px;
+  color:var(--rail-ink); font-weight:500; font-variant-numeric:tabular-nums;
+  white-space:nowrap; outline-offset:-2px;
+}
+.pcr-branches [role=tab][data-group] { margin-left:11px }
+.pcr-branches [role=tab][data-group]::before {
+  content:""; position:absolute; left:-6px; height:15px; width:1px;
+  background:color-mix(in srgb,var(--foreground) 14%,transparent)
+}
+.pcr-mark { width:16px; height:16px; display:grid; place-items:center; flex:none }
+.pcr-agent-seal,.pcr-star,.pcr-used,.pcr-pending { width:16px; height:16px; flex:none }
+.pcr-star { fill:currentColor; color:#cc7607 }
+.dark .pcr-star { color:#ffb640 }
+.pcr-used { fill:#158362; color:white }
+.pcr-mark svg { pointer-events:none }
+.pcr-branches [role=tab][aria-selected=true] { color:var(--background) }
+.pcr-branches [aria-selected=true] .pcr-agent-seal { fill:currentColor }
+.pcr-branches [aria-selected=true] .pcr-star { color:#ffc25b }
+.dark .pcr-branches [aria-selected=true] .pcr-star { color:#b86400 }
+.pcr-branches [aria-selected=true] .pcr-used { fill:#6be5b4; color:var(--thumb) }
+.dark .pcr-branches [aria-selected=true] .pcr-used { fill:#137752 }
+.pcr-branches [aria-selected=false]:enabled:hover {
+  color:var(--foreground)
+}
+.pcr-branches [aria-selected=false]:enabled:hover::after {
+  content:""; position:absolute; inset:0; border-radius:10px; z-index:-1;
+  background:color-mix(in srgb,var(--foreground) 6%,transparent)
+}
+.pcr-branches [role=tab]:focus-visible, .pcr-page:focus-visible, .pcr-compact label:focus-within {
+  outline:2px solid var(--ring)
+}
+.pcr-branches [data-drop=left] { box-shadow:inset 2px 0 currentColor }
+.pcr-branches [data-drop=right] { box-shadow:inset -2px 0 currentColor }
+.pcr-page {
+  width:22px; height:100%; position:absolute; top:0; display:grid;
+  place-items:center; color:var(--muted-foreground); border-radius:8px
+}
+.pcr-page svg { width:16px; height:16px }
+.pcr-back { right:100% }
+.pcr-next { left:100% }
+.pcr-page:hover { color:var(--foreground); background:var(--rail-surface) }
+.pcr-agent-peek[data-slot] {
+  width:17.5rem; padding:12px 14px; border-radius:13px;
+  /* A hover already has a dwell delay. Show text on the first painted frame. */
+  animation:none;
+  box-shadow:0 2px 5px #00000008,0 8px 24px #00000015;
+}
+.pcr-peek-heading { display:flex; align-items:center; gap:6px; font-size:.8125rem }
+.pcr-peek-heading strong { font-weight:600 }
+.pcr-peek-heading > span:last-child { margin-left:auto; color:var(--muted-foreground); font-size:.75rem }
+.pcr-peek-text {
+  margin-top:7px; line-height:1.55; font-size:.8125rem;
+  display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical;
+  overflow:hidden; overflow-wrap:anywhere
+}
+.pcr-compact label {
+  position:relative; display:inline-flex; align-items:center; gap:6px;
+  padding:5px 9px; border-radius:9px; background:color-mix(in srgb,var(--foreground) 6%,transparent);
+  font-size:.8125rem; font-weight:600;
+}
+.pcr-compact label:hover { background:color-mix(in srgb,var(--foreground) 10%,transparent) }
+.pcr-compact .lucide-chevron-down { width:13px; height:13px; color:var(--muted-foreground) }
+.pcr-compact select { position:absolute; inset:0; width:100%; height:100%; opacity:0 }
+[data-pcr-message-id] > .pcr-compact { margin-top:-.875rem }
+@container (max-width: 45rem) {
+  .pcr-switcher-track[data-many] [role=tab] { padding-inline:4px; gap:4px; font-size:.78125rem }
+  .pcr-switcher-track[data-many] .pcr-mark,
+  .pcr-switcher-track[data-many] .pcr-mark > svg { width:14px; height:14px }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .pcr-branches [role=tab] { transition:transform 100ms ease-out }
+  .pcr-branches [role=tab]:active { transform:scale(.96) }
+  .pcr-pending { animation:pcr-turn 1s linear infinite }
+}
+@keyframes pcr-turn { to { transform:rotate(360deg) } }
+.pcr-answer-actions button:hover { background:var(--accent); color:var(--foreground) }
+.pcr-answer-actions { color:var(--muted-foreground); font-size:.8125rem; line-height:1.45; margin-top:.25rem }
+.pcr-answer-actions > div > button {
+  display:inline-flex;align-items:center;gap:.35rem;border-radius:7px;padding:.35rem .5rem
+}
+.pcr-answer-actions button[data-use-answer] {
+  background:color-mix(in srgb,var(--foreground) 6%,transparent);
+  font-weight:500;color:var(--foreground);padding:.42rem .85rem;border-radius:9px
+}
+.pcr-answer-actions button[data-use-answer]:hover { background:color-mix(in srgb,var(--foreground) 11%,transparent) }
+
+/* Match the native comparison canvas around both independently scrolled columns. */
+html.pcr-comparison { --pcr-reader-canvas: #fff }
+html.pcr-comparison.dark { --pcr-reader-canvas: #212121 }
+html.pcr-comparison, .pcr-comparison body, .pcr-comparison #root, .pcr-comparison [data-native-chat-root] {
+  background-color: var(--pcr-reader-canvas);
+}

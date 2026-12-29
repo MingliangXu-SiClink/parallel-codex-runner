@@ -1,0 +1,22 @@
+.pcr-question-selector {
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  scroll-padding-inline: 1rem;
+}
+.pcr-question-selector::-webkit-scrollbar { display: none }
+.pcr-question-selector button:focus-visible { outline-offset: -2px }
+.pcr-question[hidden] { display: none }
+
+/* Preserve space for the preceding message and the controls. Short windows
+   need more of the remaining height for the choices than a full-height pane. */
+.pcr-question [data-native-chat-question-options] {
+  max-height: min(32rem, max(50%, min(21rem, 72%)));
+}
+.pcr-question textarea[data-native-chat-answer-field] {
+  min-height: 1.4em;
+  max-height: min(10em, 18vh);
+  field-sizing: content;
+}
+.pcr-question textarea[data-native-chat-answer-field]:placeholder-shown {
+  height: 1.4em;
+}

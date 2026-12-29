@@ -1,0 +1,2 @@
+"NSMicrophoneUsageDescription" = "Record your voice when you start dictation to insert text in the current draft.";
+"NSSpeechRecognitionUsageDescription" = "Transcribe your dictation into the current draft. On Macs without on-device recognition, Apple processes the audio.";

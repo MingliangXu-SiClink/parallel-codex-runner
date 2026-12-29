@@ -1,0 +1,2 @@
+"NSMicrophoneUsageDescription" = "点击听写后，使用麦克风把你说的话转成当前草稿中的文字。";
+"NSSpeechRecognitionUsageDescription" = "将听写内容转成当前草稿中的文字。如果这台 Mac 不支持设备端识别，音频将由 Apple 处理。";
